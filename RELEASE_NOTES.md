@@ -1,4 +1,9 @@
-# Smartify Energy Row Card 2.2.0
+# Smartify Energy Row Card 2.3.0
+
+- **Eigene Farben für Netzbezug und Einspeisung:** Im Slot-Editor des Netz-Slots gibt es zwei Farbwähler je Richtung („Farbverlauf Netzbezug“, „Farbverlauf Einspeisung“). Gilt bei Farbbalken-Stil „Farbverlauf“ und Hintergrund „Original-Farbverläufe“; die Farbe wechselt weiterhin automatisch mit der Richtung. Nur gültige Hex-Farben werden gespeichert, sonst gilt der Standardverlauf.
+- **Fix Farbmarkierung:** Eine im Slot gesetzte Farbmarkierung (`accent_color`) wird jetzt auch bei „Farbverlauf“ und „Original-Farbverläufe“ übernommen (bisher nur bei „Einfarbig (Akzent)“). Bei Netz-/Akku-/WP-Slots ersetzt sie die richtungs- bzw. lastabhängigen Farben – dort leer lassen.
+
+## Vorherige Version: 2.2.0
 
 - **Tageswerte (optional):** `show_today: true` zeigt in jeder Kachel ein kleineres Icon und daneben die Energie seit Mitternacht (kWh). Die aktuelle Leistung bleibt der große Wert. Standard: aus – bestehende Karten sehen unverändert aus.
 - Quelle je Slot `entity_today` (Tages- oder Gesamtzähler, Wert aus der Recorder-Statistik des Kalendertags). Leer: automatisch der einzige Energiezähler am Gerät des Leistungssensors; bei mehreren wird nicht geraten.

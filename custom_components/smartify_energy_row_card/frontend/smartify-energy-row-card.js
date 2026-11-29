@@ -3,7 +3,7 @@
  * Lovelace Custom Card — alle Energiewerte in einer Zeile.
  * Profile zentral via HA Websocket gespeichert (geräteübergreifend, kein Token nötig),
  * Abweichungen pro Karte in der Lovelace-Kartenkonfiguration.
- * Version: 2.2.0 (standalone integration)
+ * Version: 2.3.0 (standalone integration)
  *
  * Speicherung: eigener Home-Assistant-Store via authentifizierte WebSocket-Endpunkte
  *
@@ -379,6 +379,16 @@ function safeGradient(list, fallback) {
   const ok = list.slice(0, 2).map(c => safeAccent(c, null));
   return ok.every(Boolean) ? ok : fallback;
 }
+// Farbverlauf aus zwei Editor-Eingaben; nur gültige Hex-Farben, sonst null (= Standardverlauf).
+function gradientFromInputs(a, b) {
+  const g = [safeAccent(a, null), safeAccent(b, null)];
+  return g.every(Boolean) ? g : null;
+}
+const pickerHex = (c, fb) => { const v = safeAccent(c, null); return v && v.length === 7 ? v : fb; };
+const GRID_GRADIENT_FIELDS = [
+  ["gradient_import", "Farbverlauf Netzbezug", ["#FFB74D", "#E65100"]],
+  ["gradient_export", "Farbverlauf Einspeisung", ["#81C784", "#00ACC1"]],
+];
 function levelThresholds(slot) {
   const pool = slot.mode === "poolpump";
   const mid = Number.isFinite(Number(slot.threshold_mid)) ? Number(slot.threshold_mid) : pool ? 600 : 1000;
@@ -393,7 +403,11 @@ function powerLevel(hass, slot) {
 }
 
 // Liefert das Farbpaar eines Slots (für Hintergrund oder Farbbalken) oder null.
+// Eine gesetzte Farbmarkierung (accent_color) hat Vorrang vor den Standard-Verläufen,
+// sonst wirkt sie bei „Farbverlauf“/„Original-Farbverläufe“ nicht.
 function slotGradient(hass, slot, measure) {
+  const accent = slot.accent_color ? safeAccent(slot.accent_color, null) : null;
+  if (accent) return [accent, accent];
   if (slot.mode === "battery") {
     const w = slotPower(hass, slot, measure);
     return w != null && w < 0 ? ["#38bdf8", "#0288d1"] : ["#22a06b", "#86efac"];
@@ -797,6 +811,16 @@ class SmartifyEnergyRowCardEditor extends HTMLElement {
           <label for="sn_${esc(slot.id)}" style="margin:0;font-size:13px">Name anzeigen</label>
         </div>
 
+        ${slot.mode === "grid" || slot.mode === "flow_grid" ? GRID_GRADIENT_FIELDS.map(([key, label, def]) => {
+          const g = safeGradient(slot[key], def);
+          return `
+          <label>${label} (bei Farbverlauf)</label>
+          <div class="color-row">
+            <input type="color" data-grad="${key}" data-idx="0" value="${pickerHex(g[0], def[0])}">
+            <input type="color" data-grad="${key}" data-idx="1" value="${pickerHex(g[1], def[1])}">
+          </div>`;
+        }).join("") + `<div class="hint">Wechselt automatisch je nach Richtung. Farbmarkierung leer lassen, sonst wird der Wechsel überschrieben.</div>` : ""}
+
         <label>Farbmarkierung (Hex, optional)</label>
         <input type="text" data-field="accent_color" value="${esc(slot.accent_color||"")}" placeholder="#f5b301">
 
@@ -1023,6 +1047,12 @@ class SmartifyEnergyRowCardEditor extends HTMLElement {
           else                           updated[f] = el.value;
         });
         if (!updated.color_text && pick) updated.color_text = pick.value;
+        for (const [key] of GRID_GRADIENT_FIELDS) {
+          const els = [...root.querySelectorAll(`[data-grad="${key}"]`)].sort((x, y) => x.dataset.idx - y.dataset.idx);
+          if (els.length !== 2) continue;
+          const g = gradientFromInputs(els[0].value, els[1].value);
+          if (g) updated[key] = g; else delete updated[key];
+        }
         this._editingSlot = null;
         if (this._target === "profile") {
           const d = this._profileDraft();
