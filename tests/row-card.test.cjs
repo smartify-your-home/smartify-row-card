@@ -18,7 +18,7 @@ const context=vm.createContext({
   console,URL,Event:class {},requestAnimationFrame(){},
 });
 vm.runInContext(src+`
-  globalThis.testApi={slotEntityIds,finitePower,resolveFlowSlots,flowMeasurements,slotPower,displayPower,loadFlowConfig,mergeSlots,isVisible,esc,slotAccent,safeAccent,getBackground,isConsumerSlot,isVisibleWithThreshold,formatPower,parseShowUnit,normalizeStore,resolveCardConfig,applySlotOverrides,slotDiff,slotGradient,getBar,slotStyleVars,autoEnergyEntity,todayEntityIds,formatEnergy,todayText,isEnergySensor,DEFAULT_SLOTS,DEFAULT_SETTINGS,SETTING_FIELDS};`,context);
+  globalThis.testApi={gradientFromInputs,GRID_GRADIENT_FIELDS,slotEntityIds,finitePower,resolveFlowSlots,flowMeasurements,slotPower,displayPower,loadFlowConfig,mergeSlots,isVisible,esc,slotAccent,safeAccent,getBackground,isConsumerSlot,isVisibleWithThreshold,formatPower,parseShowUnit,normalizeStore,resolveCardConfig,applySlotOverrides,slotDiff,slotGradient,getBar,slotStyleVars,autoEnergyEntity,todayEntityIds,formatEnergy,todayText,isEnergySensor,DEFAULT_SLOTS,DEFAULT_SETTINGS,SETTING_FIELDS};`,context);
 const api=context.testApi;
 function hass(states={},entities={}){return {states:Object.fromEntries(Object.entries(states).map(([id,tuple])=>[id,{state:String(tuple[0]),attributes:{unit_of_measurement:tuple[1]||'W'}}])),entities,labels:{}};}
 
@@ -490,4 +490,24 @@ test('today: off by default renders no daily value and makes no statistics calls
  card.hass={connection:conn,callWS,states,entities:{},labels:{}};await tick();
  assert.equal(calls.length,0);assert.doesNotMatch(card.shadowRoot.innerHTML,/kWh/);
  assert.match(card.shadowRoot.innerHTML,/--mdc-icon-size:24px/);
+});
+
+test('accent_color overrides default gradients (bar and background)',()=>{
+  const h=hass({'sensor.pv':[900]});
+  const pv={id:'pv',mode:'pv',entity:'sensor.pv',gradient:['#ff9900','#ffc34d'],accent_color:'#43a047'};
+  assert.equal(api.getBar(h,pv,null,'gradient'),'linear-gradient(to right,#43a047,#43a047)');
+  assert.equal(api.getBar(h,pv,null,'accent'),'#43a047');
+  assert.equal(api.getBackground(h,pv,null),'linear-gradient(135deg,#43a047,#43a047)');
+  const bad={...pv,accent_color:'red;x'};
+  assert.equal(api.getBar(h,bad,null,'gradient'),'linear-gradient(to right,#ff9900,#ffc34d)');
+});
+
+test('grid import gradient: custom colours used for import, export unchanged, invalid input ignored',()=>{
+  const h=hass({'sensor.g':[800]});
+  const grid={id:'grid',mode:'grid',entity:'sensor.g',entity_secondary:'',gradient_import:api.gradientFromInputs('#ff5252','#b71c1c')};
+  assert.equal(api.getBar(h,grid,null,'gradient'),'linear-gradient(to right,#ff5252,#b71c1c)');
+  const exp=hass({'sensor.g':[-800]});
+  assert.equal(api.getBar(exp,grid,null,'gradient'),'linear-gradient(to right,#81C784,#00ACC1)');
+  assert.equal(api.gradientFromInputs('#ff5252','red;x'),null);
+  assert.equal(api.GRID_GRADIENT_FIELDS.map(f=>f[0]).join(','),'gradient_import,gradient_export');
 });
